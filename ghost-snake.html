@@ -148,22 +148,23 @@
   .ghost-btn:hover{border-color:rgba(240,234,218,0.34);color:var(--bone)}
   button:focus-visible{outline:2px solid var(--cinnabar);outline-offset:2px}
   .shed{
-    position:absolute;left:10px;bottom:10px;z-index:2;
-    display:flex;flex-direction:column;align-items:flex-start;gap:1px;
-    min-height:44px;padding:6px 13px 9px;
-    border:1px solid rgba(240,234,218,0.22);border-radius:3px;
+    position:absolute;right:10px;bottom:10px;z-index:2;
+    display:flex;flex-direction:column;align-items:flex-end;gap:1px;
+    min-height:48px;min-width:84px;padding:7px 14px 10px;text-align:right;
+    border:1px solid rgba(240,234,218,0.22);border-radius:4px;
     background:rgba(18,15,11,0.74);color:var(--bone);
-    font-family:var(--mono);cursor:pointer;
+    font-family:var(--mono);cursor:pointer;touch-action:manipulation;
     opacity:0;pointer-events:none;transition:opacity .18s ease;
     overflow:hidden;
   }
   .shed.on{opacity:1;pointer-events:auto}
+  .shed.on:active{transform:translateY(1px);border-color:rgba(240,234,218,0.42)}
   .shed.cool{color:rgba(240,234,218,0.42);border-color:rgba(240,234,218,0.1)}
   .shed-t{font-size:10px;letter-spacing:0.18em;text-transform:uppercase;line-height:1.2}
   .shed-s{font-size:9px;letter-spacing:0.04em;color:rgba(240,234,218,0.5);line-height:1.2}
   .shed-fill{
     position:absolute;left:0;bottom:0;height:2px;width:100%;
-    background:var(--cinnabar);transform:scaleX(0);transform-origin:left center;
+    background:var(--cinnabar);transform:scaleX(0);transform-origin:right center;
   }
   .levelbar{
     position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;
@@ -281,11 +282,11 @@
           <div class="keys">
             <div class="key-row">
               <span class="keycap">↑ ↓ ← →</span>
-              <span class="key-desc">转向 · 手机上直接滑动棋盘</span>
+              <span class="key-desc">转向 · 手机上按住屏幕拖动，会浮出一个转向轮盘</span>
             </div>
             <div class="key-row">
               <span class="keycap">K</span>
-              <span class="key-desc">脱落 3 节身体 → +5 分，并在身后留下一条回声</span>
+              <span class="key-desc">脱落 3 节身体 → +5 分，并在身后留下一条回声（手机上点右下角「脱落」按钮）</span>
             </div>
           </div>
           <ul class="rules">
@@ -295,7 +296,7 @@
             <li>场地远大于一屏，右上角小地图帮你定位。</li>
           </ul>
           <button class="cta" id="nextBtn" type="button">下一步：计分</button>
-          <p class="fine">空格暂停 · 右下角开关声音</p>
+          <p class="fine">空格暂停 · 声音开关在页脚</p>
         </div>
       </section>
 
@@ -345,7 +346,7 @@
   </div>
 
   <footer>
-    <p class="hint">滑动或方向键转向 · K 脱落</p>
+    <p class="hint">按住拖动转向 · 右下角「脱落」 · K 键同效</p>
     <button class="ghost-btn" id="mute" type="button" role="switch" aria-checked="true" aria-label="声音">声音开</button>
   </footer>
 </div>
@@ -1486,6 +1487,7 @@
       ctx.fillRect(0, 0, size, size);
     }
     drawMinimap(now, camX, camY);
+    drawStick();
   }
 
   /* ---------- loop ---------- */
@@ -1563,35 +1565,115 @@
     }
   }, { passive: false });
 
-  var ps = null;
+  /* ---------- floating joystick ---------- */
+  var stick = null;
+  var STICK_DEAD = 13;
+  var STICK_RING = 46;
+  var STICK_KNOB = 19;
+
+  function stickPoint(e) {
+    var r = canvas.getBoundingClientRect();
+    if (!r.width || !r.height) return { x: 0, y: 0 };
+    return {
+      x: (e.clientX - r.left) * (size / r.width),
+      y: (e.clientY - r.top) * (size / r.height)
+    };
+  }
+
+  function stickDir(dx, dy) {
+    var ax = Math.abs(dx);
+    var ay = Math.abs(dy);
+    if (ax < STICK_DEAD && ay < STICK_DEAD) return null;
+    if (ax > ay * 1.15) return { x: dx > 0 ? 1 : -1, y: 0 };
+    if (ay > ax * 1.15) return { x: 0, y: dy > 0 ? 1 : -1 };
+    return null;
+  }
+
   frameEl.addEventListener('pointerdown', function (e) {
-    if (e.target !== canvas) { ps = null; return; }
-    ps = { x: e.clientX, y: e.clientY };
+    if (e.target !== canvas) return;
+    var p = stickPoint(e);
+    stick = { id: e.pointerId, ox: p.x, oy: p.y, x: p.x, y: p.y, dir: null, reach: 0 };
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+  }, { passive: true });
+
+  frameEl.addEventListener('pointermove', function (e) {
+    if (!stick || e.pointerId !== stick.id) return;
+    var p = stickPoint(e);
+    stick.x = p.x;
+    stick.y = p.y;
+    var dx = p.x - stick.ox;
+    var dy = p.y - stick.oy;
+    var reach = Math.sqrt(dx * dx + dy * dy);
+    if (reach > stick.reach) stick.reach = reach;
+    var d = stickDir(dx, dy);
+    if (!d) return;
+    if (stick.dir && stick.dir.x === d.x && stick.dir.y === d.y) return;
+    stick.dir = d;
+    if (S.mode === 'ready' || S.mode === 'dead') startRun();
+    enqueue(d.x, d.y);
   }, { passive: true });
 
   frameEl.addEventListener('pointerup', function (e) {
-    if (!ps) return;
-    var dx = e.clientX - ps.x;
-    var dy = e.clientY - ps.y;
-    ps = null;
-    if (S.mode !== 'play') return;
-    var dist = Math.sqrt(dx * dx + dy * dy);
-    if (dist < 16) {
-      var head = S.snake[0];
-      if (!head) return;
-      var r = canvas.getBoundingClientRect();
-      var camX = (S.cam.x - VIEW / 2);
-      var camY = (S.cam.y - VIEW / 2);
-      var hx = r.left + ((head.x + 0.5) - camX) * (r.width / VIEW);
-      var hy = r.top + ((head.y + 0.5) - camY) * (r.height / VIEW);
-      var ax = e.clientX - hx;
-      var ay = e.clientY - hy;
-      if (Math.abs(ax) < 8 && Math.abs(ay) < 8) return;
-      if (Math.abs(ax) > Math.abs(ay)) { enqueue(ax > 0 ? 1 : -1, 0); } else { enqueue(0, ay > 0 ? 1 : -1); }
-      return;
-    }
-    if (Math.abs(dx) > Math.abs(dy)) { enqueue(dx > 0 ? 1 : -1, 0); } else { enqueue(0, dy > 0 ? 1 : -1); }
+    if (!stick || e.pointerId !== stick.id) return;
+    var s = stick;
+    stick = null;
+    if (S.mode !== 'play' || s.reach >= STICK_DEAD) return;
+    var head = S.snake[0];
+    if (!head) return;
+    var hx = ((head.x + 0.5) - (S.cam.x - VIEW / 2)) * cell;
+    var hy = ((head.y + 0.5) - (S.cam.y - VIEW / 2)) * cell;
+    var ax = s.ox - hx;
+    var ay = s.oy - hy;
+    if (Math.abs(ax) < cell * 0.7 && Math.abs(ay) < cell * 0.7) return;
+    if (Math.abs(ax) > Math.abs(ay)) { enqueue(ax > 0 ? 1 : -1, 0); } else { enqueue(0, ay > 0 ? 1 : -1); }
   }, { passive: true });
+
+  frameEl.addEventListener('pointercancel', function (e) {
+    if (stick && e.pointerId === stick.id) { stick = null; }
+  }, { passive: true });
+
+  function drawStick() {
+    if (!stick) return;
+    var dx = stick.x - stick.ox;
+    var dy = stick.y - stick.oy;
+    var len = Math.sqrt(dx * dx + dy * dy);
+    var kx = stick.ox + (len > STICK_RING ? dx / len * STICK_RING : dx);
+    var ky = stick.oy + (len > STICK_RING ? dy / len * STICK_RING : dy);
+
+    ctx.save();
+    ctx.globalAlpha = stick.dir ? 0.95 : 0.55;
+
+    ctx.beginPath();
+    ctx.arc(stick.ox, stick.oy, STICK_RING, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(240,234,218,0.36)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 6]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    for (var i = 0; i < 4; i++) {
+      var a = i * Math.PI / 2;
+      var ix = stick.ox + Math.cos(a) * (STICK_RING - 7);
+      var iy = stick.oy + Math.sin(a) * (STICK_RING - 7);
+      var ox2 = stick.ox + Math.cos(a) * (STICK_RING + 3);
+      var oy2 = stick.oy + Math.sin(a) * (STICK_RING + 3);
+      ctx.beginPath();
+      ctx.moveTo(ix, iy);
+      ctx.lineTo(ox2, oy2);
+      ctx.strokeStyle = 'rgba(240,234,218,0.24)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    ctx.beginPath();
+    ctx.arc(kx, ky, STICK_KNOB, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(229,70,44,0.7)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(245,240,226,0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+  }
 
   /* ---------- ui ---------- */
   document.getElementById('startBtn').addEventListener('click', startRun);
