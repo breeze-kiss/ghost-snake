@@ -5,7 +5,7 @@
 一个单文件网页小游戏。打开即玩，无需安装、无需联网、无第三方依赖。
 
 - 在线试玩：`https://<你的用户名>.github.io/ghost-snake/`（GitHub Pages 发布后填写）
-- 源码：本目录 `index.html`（单文件，含全部 HTML / CSS / JS）
+- 源码：本目录 `ghost-snake.html`（单文件，含全部 HTML / CSS / JS）。`index.html` 只是 Pages 根路径的跳转页。
 
 ---
 
@@ -46,7 +46,7 @@
 
 ## 4. 本地运行
 
-直接双击 `index.html` 即可（`file://` 可用，无任何外部请求）。
+直接双击 `ghost-snake.html` 即可（`file://` 可用，无任何外部请求）。
 或在本目录起一个静态服务：
 
 ```bash
@@ -58,8 +58,9 @@ python -m http.server 8080
 
 ```
 ghost-snake/
-├── index.html   # 游戏本体（单文件，含全部逻辑与样式）
-└── README.md    # 设计说明与玩法文档
+├── ghost-snake.html   # 游戏本体（单文件，含全部逻辑与样式）
+├── index.html         # GitHub Pages 根路径跳转页
+└── README.md          # 设计说明与玩法文档
 ```
 
 ## 6. 版本记录
