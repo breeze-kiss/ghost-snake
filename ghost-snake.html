@@ -143,6 +143,24 @@
   }
   .ghost-btn:hover{border-color:rgba(240,234,218,0.34);color:var(--bone)}
   button:focus-visible{outline:2px solid var(--cinnabar);outline-offset:2px}
+  .shed{
+    position:absolute;left:10px;bottom:10px;z-index:2;
+    display:flex;flex-direction:column;align-items:flex-start;gap:1px;
+    min-height:44px;padding:6px 13px 9px;
+    border:1px solid rgba(240,234,218,0.22);border-radius:3px;
+    background:rgba(18,15,11,0.74);color:var(--bone);
+    font-family:var(--mono);cursor:pointer;
+    opacity:0;pointer-events:none;transition:opacity .18s ease;
+    overflow:hidden;
+  }
+  .shed.on{opacity:1;pointer-events:auto}
+  .shed.cool{color:rgba(240,234,218,0.42);border-color:rgba(240,234,218,0.1)}
+  .shed-t{font-size:10px;letter-spacing:0.18em;text-transform:uppercase;line-height:1.2}
+  .shed-s{font-size:9px;letter-spacing:0.04em;color:rgba(240,234,218,0.5);line-height:1.2}
+  .shed-fill{
+    position:absolute;left:0;bottom:0;height:2px;width:100%;
+    background:var(--cinnabar);transform:scaleX(0);transform-origin:left center;
+  }
   @media (max-width:380px){
     .hint{font-size:9px}
     .cta{min-width:0;width:100%}
@@ -167,6 +185,12 @@
     <div class="frame" id="frame">
       <canvas id="board" aria-label="Ghost Snake play field"></canvas>
 
+      <button class="shed" id="shed" type="button" aria-label="Shed three body cells for five points">
+        <span class="shed-t">shed</span>
+        <span class="shed-s">3 cells → +5</span>
+        <i class="shed-fill" id="shedFill"></i>
+      </button>
+
       <section class="panel" id="splash">
         <div class="panel-inner">
           <h1>Ghost Snake</h1>
@@ -178,9 +202,9 @@
             <li><span class="sw sw-revive"></span>revive</li>
             <li><span class="sw sw-phase"></span>phase</li>
           </ul>
-          <p class="rule">Wall, tail or echo ends the run. A revive bean buys one more body; a phase bean lets you pass through echoes for six seconds.</p>
+          <p class="rule">Wall, tail or echo ends the run. A revive bean buys one more body; a phase bean lets you pass through echoes for six seconds — and tears apart any echo you touch. Press K to shed three cells: five points, and one more echo left standing behind you.</p>
           <button class="cta" id="startBtn" type="button">Begin the run</button>
-          <p class="fine">swipe to steer · arrows or WASD · space pauses · corner map follows you</p>
+          <p class="fine">swipe to steer · arrows or WASD · K sheds · space pauses · map top-right</p>
         </div>
       </section>
 
@@ -235,6 +259,12 @@
   var ITEM_MAX = { revive: 1, phase: 2 };
   var ITEM_WAIT = { revive: 16000, phase: 10000 };
 
+  var SHED_MIN = 10;
+  var SHED_COST = 3;
+  var SHED_GAIN = 5;
+  var SHED_COOL = 4500;
+  var SHED_ROUTE = 12;
+
   var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   var canvas = document.getElementById('board');
@@ -251,6 +281,8 @@
   var overBest = document.getElementById('overBest');
   var overLine = document.getElementById('overLine');
   var muteBtn = document.getElementById('mute');
+  var shedBtn = document.getElementById('shed');
+  var shedFill = document.getElementById('shedFill');
 
   var size = 320, cell = size / VIEW, dpr = 1;
   var vignette = null, warmGrad = null;
@@ -279,7 +311,11 @@
     camInit: false,
     phaseUntil: 0,
     reviveNext: 0,
-    phaseNext: 0
+    phaseNext: 0,
+    shedAt: 0,
+    deathCell: null,
+    deathPath: [],
+    deathAgo: 0
   };
 
   /* ---------- storage ---------- */
@@ -331,6 +367,8 @@
   function sGhost() { tone(160, 56, 0.34, 'sawtooth', 0.075); }
   function sDie() { tone(230, 42, 0.44, 'square', 0.11); }
   function sPhase() { tone(320, 920, 0.2, 'sine', 0.12); }
+  function sShed() { tone(420, 150, 0.26, 'triangle', 0.1); }
+  function sBreak() { tone(620, 90, 0.24, 'sawtooth', 0.08); }
   function sReviveBean() { tone(760, 1140, 0.16, 'triangle', 0.12); }
   function sReborn() { tone(180, 640, 0.5, 'sine', 0.14); }
 
@@ -459,9 +497,10 @@
   }
 
   /* ---------- particles ---------- */
-  function burst(gx, gy) {
+  function burst(gx, gy, colors) {
     var cx = gx * cell + cell / 2;
     var cy = gy * cell + cell / 2;
+    var pal = colors || ['#E5462C', '#F5F0E2'];
     var n = reduceMotion ? 4 : 10;
     for (var i = 0; i < n; i++) {
       var a = Math.random() * Math.PI * 2;
@@ -471,7 +510,7 @@
         vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
         life: 0, max: 300 + Math.random() * 260,
         s: cell * (0.1 + Math.random() * 0.14),
-        c: Math.random() < 0.45 ? '#E5462C' : '#F5F0E2'
+        c: pal[Math.random() < 0.45 ? 0 : 1]
       });
     }
   }
@@ -568,6 +607,10 @@
     S.shake = 0;
     S.flash = 0;
     S.phaseUntil = 0;
+    S.shedAt = 0;
+    S.deathCell = null;
+    S.deathPath = [];
+    S.deathAgo = 0;
     S.last = 0;
     S.cam.x = cx + 0.5;
     S.cam.y = cy + 0.5;
@@ -578,6 +621,9 @@
     overPanel.hidden = true;
     pausePanel.hidden = true;
     S.mode = 'play';
+    syncHudMode();
+    lastShed = -1;
+    lastReady = null;
     updateHud();
     audioCtx();
   }
@@ -617,10 +663,65 @@
     S.cam.x = spot.x + 0.5;
     S.cam.y = spot.y + 0.5;
     S.camInit = false;
+    S.acc = 0;
     addRing(spot.x, spot.y, 6, '240,234,218', 800);
   }
 
-  function die() {
+  function syncHudMode() {
+    shedBtn.classList.toggle('on', S.mode === 'play');
+  }
+
+  function shed() {
+    if (S.mode !== 'play') return;
+    var now = performance.now();
+    if (now < S.shedAt) return;
+    if (S.snake.length < SHED_MIN) return;
+    if (S.path.length < SHED_ROUTE + 2) return;
+
+    for (var i = 0; i < SHED_COST; i++) { S.snake.pop(); }
+
+    var route = [];
+    for (var k = S.path.length - SHED_ROUTE; k < S.path.length; k++) {
+      route.push({ x: S.path[k].x, y: S.path[k].y });
+    }
+    var g = { route: route, idx: 0, born: now, cells: [] };
+    fillGhost(g);
+    S.ghosts.push(g);
+    if (S.ghosts.length > GHOST_MAX) { S.ghosts.shift(); }
+
+    S.shedAt = now + SHED_COOL;
+    S.score += SHED_GAIN;
+    if (S.score > S.best) { S.best = S.score; }
+    var h = S.snake[0];
+    if (h) {
+      addRing(h.x, h.y, 4.5, '229,70,44', 560);
+      burst(h.x, h.y, ['#E5462C', '#F5F0E2']);
+    }
+    sShed();
+    S.flash = Math.min(1, S.flash + 0.25);
+    updateHud();
+  }
+
+  function recordDeath(dx, dy) {
+    var cx = Math.max(0, Math.min(WORLD - 1, dx));
+    var cy = Math.max(0, Math.min(WORLD - 1, dy));
+    S.deathCell = { x: cx, y: cy };
+    S.deathPath = [];
+    var n = S.path.length;
+    var start = Math.max(0, n - 26);
+    for (var i = start; i < n; i++) {
+      S.deathPath.push({ x: S.path[i].x, y: S.path[i].y });
+    }
+    S.deathAgo = 0;
+    for (var j = n - 6; j >= 0; j--) {
+      if (S.path[j].x === cx && S.path[j].y === cy) {
+        S.deathAgo = (n - j) * S.tick / 1000;
+        break;
+      }
+    }
+  }
+
+  function die(dx, dy) {
     if (S.mode !== 'play') return;
     var now = performance.now();
     S.shake = reduceMotion ? 0 : 1;
@@ -637,7 +738,9 @@
       updateHud();
       return;
     }
+    recordDeath(typeof dx === 'number' ? dx : (h ? h.x : 0), typeof dy === 'number' ? dy : (h ? h.y : 0));
     S.mode = 'dead';
+    syncHudMode();
     sDie();
     if (S.score > S.best) {
       S.best = S.score;
@@ -649,9 +752,13 @@
       overScore.textContent = String(S.score);
       overBest.textContent = String(S.best);
       var n = S.ghosts.length;
-      overLine.textContent = n === 0
+      var line = n === 0
         ? 'You never left a body behind.'
         : (n === 1 ? 'You left 1 echo behind.' : 'You left ' + n + ' echoes behind.');
+      if (S.deathAgo >= 2) {
+        line += ' You died on a cell you crossed ' + Math.round(S.deathAgo) + ' seconds ago.';
+      }
+      overLine.textContent = line;
       overPanel.hidden = false;
     }, reduceMotion ? 120 : 620);
   }
@@ -660,11 +767,13 @@
     if (S.mode === 'play') {
       S.mode = 'paused';
       pausePanel.hidden = false;
+      syncHudMode();
     } else if (S.mode === 'paused') {
       S.mode = 'play';
       pausePanel.hidden = true;
       S.last = 0;
       S.acc = 0;
+      syncHudMode();
     }
   }
 
@@ -699,7 +808,7 @@
     if (!head) return;
     var nx = head.x + S.dir.x;
     var ny = head.y + S.dir.y;
-    if (nx < 0 || ny < 0 || nx >= WORLD || ny >= WORLD) { die(); return; }
+    if (nx < 0 || ny < 0 || nx >= WORLD || ny >= WORLD) { die(nx, ny); return; }
 
     var now = performance.now();
     var phased = now < S.phaseUntil;
@@ -713,14 +822,30 @@
     if (!phased) {
       var limit = S.snake.length - (eating ? 0 : 1);
       for (var i = 0; i < limit; i++) {
-        if (S.snake[i].x === nx && S.snake[i].y === ny) { die(); return; }
+        if (S.snake[i].x === nx && S.snake[i].y === ny) { die(nx, ny); return; }
       }
       for (var gi = 0; gi < S.ghosts.length; gi++) {
         var g = S.ghosts[gi];
         if (now - g.born < GRACE) { continue; }
         for (var k = 0; k < g.cells.length; k++) {
-          if (g.cells[k].x === nx && g.cells[k].y === ny) { die(); return; }
+          if (g.cells[k].x === nx && g.cells[k].y === ny) { die(nx, ny); return; }
         }
+      }
+    } else {
+      for (var pi = S.ghosts.length - 1; pi >= 0; pi--) {
+        var pg = S.ghosts[pi];
+        var tore = false;
+        for (var pk = 0; pk < pg.cells.length; pk++) {
+          if (pg.cells[pk].x === nx && pg.cells[pk].y === ny) { tore = true; break; }
+        }
+        if (!tore) { continue; }
+        S.ghosts.splice(pi, 1);
+        burst(nx, ny, ['#93A6AE', '#F5F0E2']);
+        addRing(nx, ny, 5, '147,166,174', 620);
+        S.score += 2;
+        if (S.score > S.best) { S.best = S.score; }
+        sBreak();
+        updateHud();
       }
     }
 
@@ -917,6 +1042,7 @@
     var pad = cell * 0.12;
     var side = cell - pad * 2;
     var rad = cell * 0.2;
+    var p = Math.max(0, Math.min(1, S.acc / S.tick));
     for (var gi = 0; gi < S.ghosts.length; gi++) {
       var g = S.ghosts[gi];
       var fade = Math.min(1, (now - g.born) / 260);
@@ -939,8 +1065,11 @@
 
       for (var i = g.cells.length - 1; i >= 0; i--) {
         var c = g.cells[i];
-        var x = c.x * cell + pad;
-        var y = c.y * cell + pad;
+        var to = (i === 0) ? g.route[(g.idx + 1) % g.route.length] : g.cells[i - 1];
+        var ix = c.x + (to.x - c.x) * p;
+        var iy = c.y + (to.y - c.y) * p;
+        var x = ix * cell + pad;
+        var y = iy * cell + pad;
         var a = (i === 0 ? 0.95 : 0.55) * fade;
         if (inGrace) { a *= 0.5; }
         ctx.lineWidth = i === 0 ? 1.6 : 1;
@@ -980,12 +1109,27 @@
     var side = cell - pad * 2;
     var rad = cell * 0.2;
     var pulse = phased ? (0.6 + 0.4 * Math.sin(now / 90)) : 1;
+    var p = Math.max(0, Math.min(1, S.acc / S.tick));
+    var hx = size / 2;
+    var hy = size / 2;
 
     for (var i = S.snake.length - 1; i >= 0; i--) {
       var c = S.snake[i];
-      var x = c.x * cell + pad;
-      var y = c.y * cell + pad;
+      var tx = c.x;
+      var ty = c.y;
       if (i === 0) {
+        tx += S.dir.x * p;
+        ty += S.dir.y * p;
+      } else {
+        var pr = S.snake[i - 1];
+        tx += (pr.x - c.x) * p;
+        ty += (pr.y - c.y) * p;
+      }
+      var x = tx * cell + pad;
+      var y = ty * cell + pad;
+      if (i === 0) {
+        hx = x + side / 2;
+        hy = y + side / 2;
         ctx.fillStyle = 'rgba(229,70,44,0.92)';
         qr(x + cell * 0.1, y + cell * 0.1, side, side, rad);
         ctx.fill();
@@ -1009,10 +1153,7 @@
     }
     ctx.globalAlpha = 1;
 
-    var h = S.snake[0];
-    if (!h) return;
-    var hx = h.x * cell + cell / 2;
-    var hy = h.y * cell + cell / 2;
+    if (!S.snake.length) return;
     var off = cell * 0.19;
     var e = cell * 0.15;
     ctx.fillStyle = '#17150F';
@@ -1095,6 +1236,37 @@
     ctx.restore();
   }
 
+  function drawDeathTrail() {
+    if (!S.deathPath || S.deathPath.length < 3 || !S.deathCell) return;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(229,70,44,0.42)';
+    ctx.lineWidth = Math.max(1.4, cell * 0.08);
+    ctx.setLineDash([cell * 0.2, cell * 0.16]);
+    ctx.beginPath();
+    for (var i = 0; i < S.deathPath.length; i++) {
+      var p = S.deathPath[i];
+      var px = p.x * cell + cell / 2;
+      var py = p.y * cell + cell / 2;
+      if (i === 0) { ctx.moveTo(px, py); } else { ctx.lineTo(px, py); }
+    }
+    ctx.lineTo(S.deathCell.x * cell + cell / 2, S.deathCell.y * cell + cell / 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    var mx = S.deathCell.x * cell + cell / 2;
+    var my = S.deathCell.y * cell + cell / 2;
+    var r = cell * 0.3;
+    ctx.strokeStyle = 'rgba(229,70,44,0.9)';
+    ctx.lineWidth = Math.max(1.5, cell * 0.09);
+    ctx.beginPath();
+    ctx.moveTo(mx - r, my - r);
+    ctx.lineTo(mx + r, my + r);
+    ctx.moveTo(mx + r, my - r);
+    ctx.lineTo(mx - r, my + r);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function draw(t) {
     var now = performance.now();
     var camX = (S.cam.x - VIEW / 2) * cell;
@@ -1120,6 +1292,7 @@
     drawFoods(t);
     drawSnake(now);
     drawParts();
+    if (S.mode === 'dead') { drawDeathTrail(); }
     ctx.restore();
 
     if (warmGrad) {
@@ -1138,6 +1311,9 @@
   }
 
   /* ---------- loop ---------- */
+  var lastShed = -1;
+  var lastReady = null;
+
   function loop(t) {
     window.requestAnimationFrame(loop);
     if (!S.last) { S.last = t; }
@@ -1155,6 +1331,17 @@
         guard++;
       }
       if (S.scale < 1) { S.scale = Math.min(1, S.scale + dt / 600); }
+
+      var ready = (t >= S.shedAt) && S.snake.length >= SHED_MIN;
+      if (ready !== lastReady) {
+        lastReady = ready;
+        shedBtn.classList.toggle('cool', !ready);
+      }
+      var cd = Math.max(0, Math.min(1, 1 - (S.shedAt - t) / SHED_COOL));
+      if (Math.abs(cd - lastShed) > 0.015) {
+        lastShed = cd;
+        shedFill.style.transform = 'scaleX(' + cd + ')';
+      }
     } else if (S.mode === 'dead') {
       updateCamera(dt);
     }
@@ -1185,6 +1372,11 @@
       if (S.mode === 'ready' || S.mode === 'dead') { startRun(); }
       return;
     }
+    if (k === 'k' || k === 'K' || k === 'Shift') {
+      e.preventDefault();
+      shed();
+      return;
+    }
     var m = KEY[k];
     if (m) {
       e.preventDefault();
@@ -1195,6 +1387,7 @@
 
   var ps = null;
   frameEl.addEventListener('pointerdown', function (e) {
+    if (e.target !== canvas) { ps = null; return; }
     ps = { x: e.clientX, y: e.clientY };
   }, { passive: true });
 
@@ -1227,6 +1420,14 @@
   document.getElementById('retryBtn').addEventListener('click', startRun);
   document.getElementById('resumeBtn').addEventListener('click', function () { togglePause(); });
 
+  shedBtn.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+  shedBtn.addEventListener('pointerup', function (e) { e.stopPropagation(); });
+  shedBtn.addEventListener('click', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    shed();
+  });
+
   muteBtn.addEventListener('click', function () {
     muted = !muted;
     try { localStorage.setItem('ghostsnake.muted', muted ? '1' : '0'); } catch (e) {}
@@ -1241,6 +1442,7 @@
   /* ---------- boot ---------- */
   S.best = readBest();
   syncMute();
+  syncHudMode();
   updateHud();
   resize();
   if (window.ResizeObserver) {
