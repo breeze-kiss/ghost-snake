@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#17150F">
-<title>Ghost Snake — your past keeps moving</title>
-<meta name="description" content="A one-minute arcade game on a field far larger than the screen. Every sixth meal, the body you leave behind keeps moving along the exact route you took.">
+<title>幽灵蛇 — 你留下的身体还在走</title>
+<meta name="description" content="一分钟街机小游戏：场地远大于屏幕。每吃六个食物，你刚拖过的那截身体会脱落成一条回声，沿着你的原路永远循环。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317150F'/%3E%3Crect x='6' y='12' width='7' height='7' rx='1.6' fill='%23F0EADA'/%3E%3Crect x='13' y='12' width='7' height='7' rx='1.6' fill='%23F0EADA'/%3E%3Crect x='20' y='12' width='7' height='7' rx='1.6' fill='%23E5462C'/%3E%3C/svg%3E">
 <style>
   :root{
@@ -17,8 +17,8 @@
     --mist:#93A6AE;
     --dim:rgba(240,234,218,0.48);
     --line:rgba(240,234,218,0.16);
-    --display:"Bahnschrift","DIN Alternate","Franklin Gothic Medium","Helvetica Neue",sans-serif;
-    --mono:ui-monospace,"Cascadia Mono","SF Mono",Consolas,"Liberation Mono",monospace;
+    --display:"Bahnschrift","DIN Alternate","PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans SC","Helvetica Neue",sans-serif;
+    --mono:ui-monospace,"Cascadia Mono","SF Mono",Consolas,"PingFang SC","Microsoft YaHei UI","Microsoft YaHei",monospace;
     --shadow:4px 4px 0 0 var(--cinnabar);
   }
   *{box-sizing:border-box}
@@ -58,7 +58,7 @@
   }
   .num.sm{font-size:clamp(18px,5vw,24px)}
   .lbl{
-    font-family:var(--mono);font-size:9px;letter-spacing:0.1em;
+    font-family:var(--mono);font-size:9px;letter-spacing:0.08em;
     color:var(--dim);margin-top:5px;
   }
   #stage{flex:1;min-height:0;display:grid;place-items:center}
@@ -74,7 +74,7 @@
   canvas{display:block;width:100%;height:100%;touch-action:none}
   .panel{
     position:absolute;inset:0;z-index:3;
-    display:flex;flex-direction:column;justify-content:center;
+    display:flex;flex-direction:column;justify-content:flex-start;
     padding:clamp(16px,5.6vw,30px);
     background:rgba(23,21,15,0.94);
     overflow-y:auto;
@@ -83,11 +83,15 @@
   .panel-lite{background:rgba(23,21,15,0.72)}
   .panel-inner{
     display:flex;flex-direction:column;align-items:flex-start;gap:10px;
-    max-width:34ch;
+    max-width:34ch;margin:auto 0;
   }
   h1{
     margin:0;font-size:clamp(26px,8.6vw,46px);line-height:0.94;
-    letter-spacing:-0.035em;font-weight:700;
+    letter-spacing:-0.02em;font-weight:700;
+  }
+  .sub{
+    margin:3px 0 0;font-family:var(--mono);font-size:9.5px;
+    letter-spacing:0.34em;color:rgba(240,234,218,0.38);
   }
   h2{margin:0;font-size:clamp(19px,5.6vw,28px);line-height:1.06;letter-spacing:-0.025em;font-weight:700}
   h2 .num{font-size:inherit;letter-spacing:-0.03em}
@@ -222,6 +226,15 @@
     transition:opacity .22s ease,transform .22s ease;
   }
   .toast.show{opacity:1;transform:translate(-50%,0)}
+  @media (max-width:420px),(max-height:720px){
+    .panel-inner{gap:8px}
+    h1{font-size:clamp(23px,7.4vw,34px)}
+    h2{font-size:clamp(18px,5.2vw,24px)}
+    .sub{display:none}
+    .rules{font-size:10.5px;gap:4px;line-height:1.42}
+    .key-desc{font-size:10.5px}
+    .cta{min-height:44px}
+  }
   @media (max-width:380px){
     .hint{font-size:9px}
     .cta{min-width:0;width:100%}
@@ -236,25 +249,25 @@
 <div id="grain" aria-hidden="true"></div>
 <div id="app">
   <header>
-    <div class="stat"><span class="num" id="score">0</span><span class="lbl">score</span></div>
-    <div class="stat mid"><span class="num" id="lives">0</span><span class="lbl">revive</span></div>
-    <div class="stat mid"><span class="num" id="echoes">0</span><span class="lbl">echoes</span></div>
-    <div class="stat right"><span class="num" id="best">0</span><span class="lbl">best</span></div>
+    <div class="stat"><span class="num" id="score">0</span><span class="lbl">得分</span></div>
+    <div class="stat mid"><span class="num" id="lives">0</span><span class="lbl">复活</span></div>
+    <div class="stat mid"><span class="num" id="echoes">0</span><span class="lbl">回声</span></div>
+    <div class="stat right"><span class="num" id="best">0</span><span class="lbl">最高</span></div>
   </header>
 
   <div class="levelbar" id="levelBar">
-    <span id="lvName">level 1 · first echo</span>
+    <span id="lvName">第一关 · 初声</span>
     <span id="lvNum">0 / 50</span>
     <i class="lv-fill" id="lvFill"></i>
   </div>
 
   <div id="stage">
     <div class="frame" id="frame">
-      <canvas id="board" aria-label="Ghost Snake play field"></canvas>
+      <canvas id="board" aria-label="幽灵蛇 游戏区域"></canvas>
 
-      <button class="shed" id="shed" type="button" aria-label="Shed three body cells for five points">
-        <span class="shed-t">shed</span>
-        <span class="shed-s">3 cells → +5</span>
+      <button class="shed" id="shed" type="button" aria-label="脱落三节身体，换五分">
+        <span class="shed-t">脱落</span>
+        <span class="shed-s">−3 节 → +5</span>
         <i class="shed-fill" id="shedFill"></i>
       </button>
 
@@ -262,81 +275,82 @@
 
       <section class="panel" id="splash">
         <div class="panel-inner">
-          <p class="kicker">how to play · 1 / 2</p>
-          <h1>Ghost Snake</h1>
+          <p class="kicker">玩法 · 1 / 2</p>
+          <h1>幽灵蛇</h1>
+          <p class="sub">GHOST SNAKE</p>
           <div class="keys">
             <div class="key-row">
               <span class="keycap">↑ ↓ ← →</span>
-              <span class="key-desc">steer · on a phone, swipe the board</span>
+              <span class="key-desc">转向 · 手机上直接滑动棋盘</span>
             </div>
             <div class="key-row">
               <span class="keycap">K</span>
-              <span class="key-desc">shed 3 cells → +5 points, and one more echo left standing behind you</span>
+              <span class="key-desc">脱落 3 节身体 → +5 分，并在身后留下一条回声</span>
             </div>
           </div>
           <ul class="rules">
-            <li><b>Wall, your own tail, or any echo ends the run.</b></li>
-            <li>Every 6 foods eaten, the body you just dragged becomes an echo that retraces your exact route, forever.</li>
-            <li>Revive bean: +1 body. Phase bean: 6 seconds of passing through echoes — and tearing them apart.</li>
-            <li>The field is far larger than the screen; the corner map keeps track of you.</li>
+            <li><b>撞到边界、自己的身体、或任何回声，本局结束。</b></li>
+            <li>每吃 6 个食物，你刚拖过的那截身体会脱落成一条回声，沿着你的原路永远循环。</li>
+            <li>复活豆：+1 条命。无敌豆：6 秒内可穿过回声，并把它们撕碎。</li>
+            <li>场地远大于一屏，右上角小地图帮你定位。</li>
           </ul>
-          <button class="cta" id="nextBtn" type="button">Next: scoring</button>
-          <p class="fine">space pauses · sound toggle bottom right</p>
+          <button class="cta" id="nextBtn" type="button">下一步：计分</button>
+          <p class="fine">空格暂停 · 右下角开关声音</p>
         </div>
       </section>
 
       <section class="panel" id="scoring" hidden>
         <div class="panel-inner">
-          <p class="kicker">how to play · 2 / 2</p>
-          <h2>Scoring</h2>
+          <p class="kicker">玩法 · 2 / 2</p>
+          <h2>计分</h2>
           <table class="score-table">
             <thead>
-              <tr><th>action</th><th>points</th></tr>
+              <tr><th>动作</th><th>分值</th></tr>
             </thead>
             <tbody>
-              <tr><td>Eat a food</td><td>+1</td></tr>
-              <tr><td>Shed 3 body cells</td><td>+5</td></tr>
-              <tr><td>Tear an echo while phased</td><td>+2</td></tr>
+              <tr><td>吃一颗食物</td><td>+1</td></tr>
+              <tr><td>脱落 3 节身体</td><td>+5</td></tr>
+              <tr><td>无敌时撕碎一条回声</td><td>+2</td></tr>
             </tbody>
           </table>
           <ul class="rules">
-            <li><b>Level 1 · First Echo</b> — 0 to 50 points.</li>
-            <li><b>Level 2 · Needlework</b> — 50 to 500 points.</li>
-            <li><b>Level 3 · Endless</b> — 500 and up, no ceiling.</li>
-            <li>Crossing a level grants one extra revive body.</li>
+            <li><b>第一关 · 初声</b>：0–49 分。</li>
+            <li><b>第二关 · 引线</b>：50–499 分。</li>
+            <li><b>第三关 · 无尽</b>：500 分起，不设上限。</li>
+            <li>每跨一关，额外获得 1 条命。</li>
           </ul>
-          <button class="cta" id="startBtn" type="button">Begin the run</button>
+          <button class="cta" id="startBtn" type="button">开始游戏</button>
         </div>
       </section>
 
       <section class="panel" id="over" hidden>
         <div class="panel-inner">
-          <p class="kicker">run ended</p>
-          <h2>Score <span class="num" id="overScore">0</span></h2>
-          <p class="lede" id="overLine">You left 1 echo behind.</p>
-          <div class="stat"><span class="num sm" id="overBest">0</span><span class="lbl">best</span></div>
-          <button class="cta" id="retryBtn" type="button">Run again</button>
-          <p class="fine">space or any arrow key also restarts</p>
+          <p class="kicker">本局结束</p>
+          <h2>得分 <span class="num" id="overScore">0</span></h2>
+          <p class="lede" id="overLine">你留下了 1 条回声。</p>
+          <div class="stat"><span class="num sm" id="overBest">0</span><span class="lbl">最高</span></div>
+          <button class="cta" id="retryBtn" type="button">再来一局</button>
+          <p class="fine">空格或任意方向键也可以重开</p>
         </div>
       </section>
 
       <section class="panel panel-lite" id="pausedPanel" hidden>
         <div class="panel-inner">
-          <h2>Paused</h2>
-          <button class="cta" id="resumeBtn" type="button">Resume</button>
-          <p class="fine">space to continue</p>
+          <h2>已暂停</h2>
+          <button class="cta" id="resumeBtn" type="button">继续</button>
+          <p class="fine">按空格继续</p>
         </div>
       </section>
     </div>
   </div>
 
   <footer>
-    <p class="hint">swipe or arrows to steer · K to shed</p>
-    <button class="ghost-btn" id="mute" type="button" role="switch" aria-checked="true" aria-label="sound">sound on</button>
+    <p class="hint">滑动或方向键转向 · K 脱落</p>
+    <button class="ghost-btn" id="mute" type="button" role="switch" aria-checked="true" aria-label="声音">声音开</button>
   </footer>
 </div>
 
-<noscript><p style="padding:24px;font-family:monospace">This game needs JavaScript.</p></noscript>
+<noscript><p style="padding:24px;font-family:monospace">这个游戏需要开启 JavaScript。</p></noscript>
 
 <script>
 (function () {
@@ -482,7 +496,7 @@
 
   function syncMute() {
     muteBtn.setAttribute('aria-checked', muted ? 'false' : 'true');
-    muteBtn.textContent = muted ? 'sound off' : 'sound on';
+    muteBtn.textContent = muted ? '声音关' : '声音开';
   }
 
   /* ---------- sizing ---------- */
@@ -690,10 +704,11 @@
   /* ---------- lifecycle ---------- */
   var LVL = [
     null,
-    { name: 'first echo', goal: 50 },
-    { name: 'needlework', goal: 500 },
-    { name: 'endless', goal: 0 }
+    { name: '初声', goal: 50 },
+    { name: '引线', goal: 500 },
+    { name: '无尽', goal: 0 }
   ];
+  var LVL_CN = [null, '一', '二', '三'];
 
   function levelFor(score) {
     if (score >= 500) return 3;
@@ -716,9 +731,9 @@
     bestEl.textContent = String(S.best);
 
     var lv = levelFor(S.score);
-    lvName.textContent = 'level ' + lv + ' · ' + LVL[lv].name;
+    lvName.textContent = '第' + LVL_CN[lv] + '关 · ' + LVL[lv].name;
     if (lv >= 3) {
-      lvNum.textContent = 'no ceiling';
+      lvNum.textContent = '无上限';
       lvFill.style.transform = 'scaleX(1)';
     } else {
       var from = lv === 1 ? 0 : 50;
@@ -737,7 +752,7 @@
       addRing(h.x, h.y, 5, '240,234,218', 900);
     }
     S.flash = Math.min(1, S.flash + 0.5);
-    toast('level ' + lv + ' · ' + LVL[lv].name + ' · +1 revive');
+    toast('第' + LVL_CN[lv] + '关 · ' + LVL[lv].name + ' · +1 条命');
     sLevel();
   }
 
@@ -919,10 +934,10 @@
       overBest.textContent = String(S.best);
       var n = S.ghosts.length;
       var line = n === 0
-        ? 'You never left a body behind.'
-        : (n === 1 ? 'You left 1 echo behind.' : 'You left ' + n + ' echoes behind.');
+        ? '你一条回声都没留下。'
+        : ('你留下了 ' + n + ' 条回声。');
       if (S.deathAgo >= 2) {
-        line += ' You died on a cell you crossed ' + Math.round(S.deathAgo) + ' seconds ago.';
+        line += '你死在了 ' + Math.round(S.deathAgo) + ' 秒前走过的格子上。';
       }
       overLine.textContent = line;
       overPanel.hidden = false;
