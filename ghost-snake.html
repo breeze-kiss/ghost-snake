@@ -64,8 +64,8 @@
   #stage{flex:1;min-height:0;display:grid;place-items:center}
   .frame{
     position:relative;
-    width:min(94vw,calc(100vh - 150px),720px);
-    width:min(94vw,calc(100dvh - 150px),720px);
+    width:min(94vw,calc(100vh - 172px),720px);
+    width:min(94vw,calc(100dvh - 172px),720px);
     aspect-ratio:1/1;
     border-radius:3px;
     overflow:hidden;
@@ -161,6 +161,67 @@
     position:absolute;left:0;bottom:0;height:2px;width:100%;
     background:var(--cinnabar);transform:scaleX(0);transform-origin:left center;
   }
+  .levelbar{
+    position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;
+    width:100%;max-width:720px;margin:0 auto;padding:0 0 7px;
+    font-family:var(--mono);font-size:9px;letter-spacing:0.11em;
+    color:rgba(240,234,218,0.5);text-transform:uppercase;
+  }
+  .levelbar::after{
+    content:"";position:absolute;left:0;bottom:0;width:100%;height:2px;
+    background:rgba(240,234,218,0.12);
+  }
+  .lv-fill{
+    position:absolute;left:0;bottom:0;z-index:2;height:2px;width:100%;
+    background:var(--cinnabar);transform:scaleX(0);transform-origin:left center;
+    transition:transform .3s ease;
+  }
+  .keys{display:flex;flex-direction:column;gap:7px;width:100%;margin:2px 0 0}
+  .key-row{display:flex;align-items:center;gap:9px}
+  .keycap{
+    flex:0 0 auto;min-width:32px;padding:5px 7px;text-align:center;
+    border:1px solid rgba(240,234,218,0.32);border-radius:3px;
+    font-family:var(--mono);font-size:11px;letter-spacing:0.06em;
+    box-shadow:2px 2px 0 0 rgba(229,70,44,0.34);
+  }
+  .key-desc{font-size:11px;line-height:1.38;color:rgba(240,234,218,0.74)}
+  .rules{
+    margin:3px 0 0;padding:0;list-style:none;
+    display:flex;flex-direction:column;gap:5px;
+    font-size:11.5px;line-height:1.45;color:rgba(240,234,218,0.6);
+  }
+  .rules li{position:relative;padding-left:11px}
+  .rules li::before{
+    content:"";position:absolute;left:0;top:6px;
+    width:4px;height:4px;background:var(--cinnabar);
+  }
+  .rules b{color:var(--bone);font-weight:600}
+  .score-table{
+    width:100%;border-collapse:collapse;
+    font-family:var(--mono);font-size:10.5px;margin:2px 0 0;
+  }
+  .score-table th,.score-table td{
+    padding:6px 0;text-align:left;
+    border-bottom:1px solid rgba(240,234,218,0.1);
+  }
+  .score-table th{
+    font-weight:400;font-size:9px;letter-spacing:0.12em;text-transform:uppercase;
+    color:rgba(240,234,218,0.45);
+  }
+  .score-table td:last-child,.score-table th:last-child{
+    text-align:right;color:var(--bone);font-variant-numeric:tabular-nums;
+  }
+  .toast{
+    position:absolute;left:50%;top:13%;z-index:5;
+    transform:translate(-50%,-6px);
+    padding:9px 15px;border:1px solid rgba(240,234,218,0.28);border-radius:2px;
+    background:rgba(16,13,9,0.9);
+    font-family:var(--mono);font-size:10.5px;letter-spacing:0.13em;text-transform:uppercase;
+    color:var(--bone);white-space:nowrap;
+    opacity:0;pointer-events:none;
+    transition:opacity .22s ease,transform .22s ease;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
   @media (max-width:380px){
     .hint{font-size:9px}
     .cta{min-width:0;width:100%}
@@ -181,6 +242,12 @@
     <div class="stat right"><span class="num" id="best">0</span><span class="lbl">best</span></div>
   </header>
 
+  <div class="levelbar" id="levelBar">
+    <span id="lvName">level 1 · first echo</span>
+    <span id="lvNum">0 / 50</span>
+    <i class="lv-fill" id="lvFill"></i>
+  </div>
+
   <div id="stage">
     <div class="frame" id="frame">
       <canvas id="board" aria-label="Ghost Snake play field"></canvas>
@@ -191,20 +258,54 @@
         <i class="shed-fill" id="shedFill"></i>
       </button>
 
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
       <section class="panel" id="splash">
         <div class="panel-inner">
+          <p class="kicker">how to play · 1 / 2</p>
           <h1>Ghost Snake</h1>
-          <p class="lede">The field is far larger than the screen. Every sixth meal, the body you leave behind keeps moving along your exact route, on a loop, forever.</p>
-          <ul class="legend">
-            <li><span class="sw sw-you"></span>you</li>
-            <li><span class="sw sw-echo"></span>your past</li>
-            <li><span class="sw sw-food"></span>food</li>
-            <li><span class="sw sw-revive"></span>revive</li>
-            <li><span class="sw sw-phase"></span>phase</li>
+          <div class="keys">
+            <div class="key-row">
+              <span class="keycap">↑ ↓ ← →</span>
+              <span class="key-desc">steer · on a phone, swipe the board</span>
+            </div>
+            <div class="key-row">
+              <span class="keycap">K</span>
+              <span class="key-desc">shed 3 cells → +5 points, and one more echo left standing behind you</span>
+            </div>
+          </div>
+          <ul class="rules">
+            <li><b>Wall, your own tail, or any echo ends the run.</b></li>
+            <li>Every 6 foods eaten, the body you just dragged becomes an echo that retraces your exact route, forever.</li>
+            <li>Revive bean: +1 body. Phase bean: 6 seconds of passing through echoes — and tearing them apart.</li>
+            <li>The field is far larger than the screen; the corner map keeps track of you.</li>
           </ul>
-          <p class="rule">Wall, tail or echo ends the run. A revive bean buys one more body; a phase bean lets you pass through echoes for six seconds — and tears apart any echo you touch. Press K to shed three cells: five points, and one more echo left standing behind you.</p>
+          <button class="cta" id="nextBtn" type="button">Next: scoring</button>
+          <p class="fine">space pauses · sound toggle bottom right</p>
+        </div>
+      </section>
+
+      <section class="panel" id="scoring" hidden>
+        <div class="panel-inner">
+          <p class="kicker">how to play · 2 / 2</p>
+          <h2>Scoring</h2>
+          <table class="score-table">
+            <thead>
+              <tr><th>action</th><th>points</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Eat a food</td><td>+1</td></tr>
+              <tr><td>Shed 3 body cells</td><td>+5</td></tr>
+              <tr><td>Tear an echo while phased</td><td>+2</td></tr>
+            </tbody>
+          </table>
+          <ul class="rules">
+            <li><b>Level 1 · First Echo</b> — 0 to 50 points.</li>
+            <li><b>Level 2 · Needlework</b> — 50 to 500 points.</li>
+            <li><b>Level 3 · Endless</b> — 500 and up, no ceiling.</li>
+            <li>Crossing a level grants one extra revive body.</li>
+          </ul>
           <button class="cta" id="startBtn" type="button">Begin the run</button>
-          <p class="fine">swipe to steer · arrows or WASD · K sheds · space pauses · map top-right</p>
         </div>
       </section>
 
@@ -230,7 +331,7 @@
   </div>
 
   <footer>
-    <p class="hint">swipe or arrow keys to steer</p>
+    <p class="hint">swipe or arrows to steer · K to shed</p>
     <button class="ghost-btn" id="mute" type="button" role="switch" aria-checked="true" aria-label="sound">sound on</button>
   </footer>
 </div>
@@ -283,6 +384,11 @@
   var muteBtn = document.getElementById('mute');
   var shedBtn = document.getElementById('shed');
   var shedFill = document.getElementById('shedFill');
+  var scoringEl = document.getElementById('scoring');
+  var lvName = document.getElementById('lvName');
+  var lvNum = document.getElementById('lvNum');
+  var lvFill = document.getElementById('lvFill');
+  var toastEl = document.getElementById('toast');
 
   var size = 320, cell = size / VIEW, dpr = 1;
   var vignette = null, warmGrad = null;
@@ -313,6 +419,7 @@
     reviveNext: 0,
     phaseNext: 0,
     shedAt: 0,
+    level: 1,
     deathCell: null,
     deathPath: [],
     deathAgo: 0
@@ -367,6 +474,7 @@
   function sGhost() { tone(160, 56, 0.34, 'sawtooth', 0.075); }
   function sDie() { tone(230, 42, 0.44, 'square', 0.11); }
   function sPhase() { tone(320, 920, 0.2, 'sine', 0.12); }
+  function sLevel() { tone(520, 1040, 0.46, 'triangle', 0.13); }
   function sShed() { tone(420, 150, 0.26, 'triangle', 0.1); }
   function sBreak() { tone(620, 90, 0.24, 'sawtooth', 0.08); }
   function sReviveBean() { tone(760, 1140, 0.16, 'triangle', 0.12); }
@@ -580,11 +688,68 @@
   }
 
   /* ---------- lifecycle ---------- */
+  var LVL = [
+    null,
+    { name: 'first echo', goal: 50 },
+    { name: 'needlework', goal: 500 },
+    { name: 'endless', goal: 0 }
+  ];
+
+  function levelFor(score) {
+    if (score >= 500) return 3;
+    if (score >= 50) return 2;
+    return 1;
+  }
+
+  var toastTimer = 0;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(function () { toastEl.classList.remove('show'); }, 2100);
+  }
+
   function updateHud() {
     scoreEl.textContent = String(S.score);
     livesEl.textContent = String(S.lives);
     echoEl.textContent = String(S.ghosts.length);
     bestEl.textContent = String(S.best);
+
+    var lv = levelFor(S.score);
+    lvName.textContent = 'level ' + lv + ' · ' + LVL[lv].name;
+    if (lv >= 3) {
+      lvNum.textContent = 'no ceiling';
+      lvFill.style.transform = 'scaleX(1)';
+    } else {
+      var from = lv === 1 ? 0 : 50;
+      var goal = LVL[lv].goal;
+      var pct = Math.max(0, Math.min(1, (S.score - from) / (goal - from)));
+      lvNum.textContent = S.score + ' / ' + goal;
+      lvFill.style.transform = 'scaleX(' + pct + ')';
+    }
+  }
+
+  function levelUp(lv) {
+    S.lives = Math.min(9, S.lives + 1);
+    var h = S.snake[0];
+    if (h) {
+      addRing(h.x, h.y, 9, '229,70,44', 900);
+      addRing(h.x, h.y, 5, '240,234,218', 900);
+    }
+    S.flash = Math.min(1, S.flash + 0.5);
+    toast('level ' + lv + ' · ' + LVL[lv].name + ' · +1 revive');
+    sLevel();
+  }
+
+  function addScore(n) {
+    S.score += n;
+    if (S.score > S.best) { S.best = S.score; }
+    var lv = levelFor(S.score);
+    if (lv > S.level) {
+      S.level = lv;
+      levelUp(lv);
+    }
+    updateHud();
   }
 
   function startRun() {
@@ -608,6 +773,7 @@
     S.flash = 0;
     S.phaseUntil = 0;
     S.shedAt = 0;
+    S.level = 1;
     S.deathCell = null;
     S.deathPath = [];
     S.deathAgo = 0;
@@ -618,6 +784,7 @@
     fillFoods();
     initItems();
     splash.hidden = true;
+    scoringEl.hidden = true;
     overPanel.hidden = true;
     pausePanel.hidden = true;
     S.mode = 'play';
@@ -690,8 +857,7 @@
     if (S.ghosts.length > GHOST_MAX) { S.ghosts.shift(); }
 
     S.shedAt = now + SHED_COOL;
-    S.score += SHED_GAIN;
-    if (S.score > S.best) { S.best = S.score; }
+    addScore(SHED_GAIN);
     var h = S.snake[0];
     if (h) {
       addRing(h.x, h.y, 4.5, '229,70,44', 560);
@@ -842,10 +1008,8 @@
         S.ghosts.splice(pi, 1);
         burst(nx, ny, ['#93A6AE', '#F5F0E2']);
         addRing(nx, ny, 5, '147,166,174', 620);
-        S.score += 2;
-        if (S.score > S.best) { S.best = S.score; }
         sBreak();
-        updateHud();
+        addScore(2);
       }
     }
 
@@ -857,8 +1021,7 @@
       S.snake.pop();
     } else {
       S.foods.splice(eatIndex, 1);
-      S.score++;
-      if (S.score > S.best) { S.best = S.score; }
+      addScore(1);
       burst(nx, ny);
       addRing(nx, ny, 2.4, '229,70,44', 460);
       sEat();
@@ -1417,6 +1580,10 @@
 
   /* ---------- ui ---------- */
   document.getElementById('startBtn').addEventListener('click', startRun);
+  document.getElementById('nextBtn').addEventListener('click', function () {
+    splash.hidden = true;
+    scoringEl.hidden = false;
+  });
   document.getElementById('retryBtn').addEventListener('click', startRun);
   document.getElementById('resumeBtn').addEventListener('click', function () { togglePause(); });
 
