@@ -42,12 +42,12 @@
     position:relative;z-index:2;
     display:flex;flex-direction:column;
     height:100vh;height:100dvh;
-    padding:14px 14px calc(10px + env(safe-area-inset-bottom));
-    gap:10px;
+    padding:12px 12px calc(8px + env(safe-area-inset-bottom));
+    gap:8px;
   }
   header{
     display:flex;align-items:flex-end;justify-content:space-between;gap:10px;
-    width:100%;max-width:660px;margin:0 auto;
+    width:100%;max-width:720px;margin:0 auto;
   }
   .stat{display:flex;flex-direction:column;line-height:1;min-width:0}
   .stat.mid{align-items:center}
@@ -64,8 +64,8 @@
   #stage{flex:1;min-height:0;display:grid;place-items:center}
   .frame{
     position:relative;
-    width:min(94vw,66vh,640px);
-    width:min(94vw,66dvh,640px);
+    width:min(94vw,calc(100vh - 150px),720px);
+    width:min(94vw,calc(100dvh - 150px),720px);
     aspect-ratio:1/1;
     border-radius:3px;
     overflow:hidden;
@@ -130,7 +130,7 @@
   .cta:active{transform:translate(4px,4px);box-shadow:0 0 0 0 var(--cinnabar)}
   footer{
     display:flex;align-items:center;justify-content:space-between;gap:12px;
-    width:100%;max-width:660px;margin:0 auto;
+    width:100%;max-width:720px;margin:0 auto;
   }
   .hint{margin:0;font-family:var(--mono);font-size:10px;color:var(--dim);line-height:1.4}
   .ghost-btn{
@@ -211,14 +211,14 @@
 (function () {
   'use strict';
 
-  var GRID = 22;
+  var GRID = 28;
   var TICK_START = 132;
   var TICK_MIN = 84;
   var TICK_STEP = 4;
   var GHOST_EVERY = 5;
   var GHOST_BODY = 8;
-  var GHOST_ROUTE = 18;
-  var GHOST_MAX = 3;
+  var GHOST_ROUTE = 22;
+  var GHOST_MAX = 4;
   var GRACE = 700;
 
   var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -238,6 +238,8 @@
   var muteBtn = document.getElementById('mute');
 
   var size = 320, cell = size / GRID, dpr = 1, vignette = null;
+  var bgCanvas = document.createElement('canvas');
+  var bgCtx = bgCanvas.getContext('2d');
 
   var S = {
     mode: 'ready',
@@ -255,6 +257,7 @@
     food: null,
     ghosts: [],
     parts: [],
+    rings: [],
     path: []
   };
 
@@ -326,6 +329,86 @@
     vignette = ctx.createRadialGradient(s / 2, s / 2, s * 0.22, s / 2, s / 2, s * 0.74);
     vignette.addColorStop(0, 'rgba(0,0,0,0)');
     vignette.addColorStop(1, 'rgba(0,0,0,0.55)');
+    buildBackground();
+  }
+
+  /* plate, grid, rings and registration marks are pre-rendered once per resize */
+  function buildBackground() {
+    var b;
+    bgCanvas.width = Math.round(size * dpr);
+    bgCanvas.height = Math.round(size * dpr);
+    b = bgCtx;
+    b.setTransform(dpr, 0, 0, dpr, 0, 0);
+    b.clearRect(0, 0, size, size);
+
+    var base = b.createLinearGradient(0, 0, size * 0.45, size);
+    base.addColorStop(0, '#1D1A13');
+    base.addColorStop(0.55, '#16130E');
+    base.addColorStop(1, '#110F0B');
+    b.fillStyle = base;
+    b.fillRect(0, 0, size, size);
+
+    var warm = b.createRadialGradient(size * 0.5, size * 0.44, 0, size * 0.5, size * 0.44, size * 0.7);
+    warm.addColorStop(0, 'rgba(229,70,44,0.06)');
+    warm.addColorStop(1, 'rgba(229,70,44,0)');
+    b.fillStyle = warm;
+    b.fillRect(0, 0, size, size);
+
+    var x, y;
+    for (y = 0; y <= GRID; y++) {
+      for (x = 0; x <= GRID; x++) {
+        var px = x * cell;
+        var py = y * cell;
+        if (x % 7 === 0 && y % 7 === 0) {
+          b.fillStyle = 'rgba(240,234,218,0.20)';
+          b.fillRect(px - 1.4, py - 1.4, 2.8, 2.8);
+        } else {
+          b.fillStyle = 'rgba(240,234,218,0.075)';
+          b.fillRect(px - 0.7, py - 0.7, 1.4, 1.4);
+        }
+      }
+    }
+
+    b.strokeStyle = 'rgba(240,234,218,0.05)';
+    b.lineWidth = 1;
+    for (var i = 7; i < GRID; i += 7) {
+      b.beginPath(); b.moveTo(i * cell, 0); b.lineTo(i * cell, size); b.stroke();
+      b.beginPath(); b.moveTo(0, i * cell); b.lineTo(size, i * cell); b.stroke();
+    }
+
+    b.strokeStyle = 'rgba(147,166,174,0.06)';
+    for (var r = 1; r <= 4; r++) {
+      b.beginPath();
+      b.arc(size * 0.5, size * 0.5, cell * (4 + r * 3.4), 0, Math.PI * 2);
+      b.stroke();
+    }
+
+    var inset = cell * 0.5;
+    var arm = cell * 0.85;
+    var corners = [
+      [inset, inset, 1, 1],
+      [size - inset, inset, -1, 1],
+      [inset, size - inset, 1, -1],
+      [size - inset, size - inset, -1, -1]
+    ];
+    b.strokeStyle = 'rgba(240,234,218,0.26)';
+    b.lineWidth = 1;
+    for (var ci = 0; ci < corners.length; ci++) {
+      var c = corners[ci];
+      b.beginPath();
+      b.moveTo(c[0] + arm * c[2], c[1]);
+      b.lineTo(c[0], c[1]);
+      b.lineTo(c[0], c[1] + arm * c[3]);
+      b.stroke();
+    }
+    b.fillStyle = 'rgba(229,70,44,0.55)';
+    b.fillRect(inset - 1.2, inset - 1.2, 2.4, 2.4);
+
+    b.strokeStyle = 'rgba(240,234,218,0.17)';
+    b.lineWidth = 1;
+    b.strokeRect(0.5, 0.5, size - 1, size - 1);
+    b.strokeStyle = 'rgba(240,234,218,0.07)';
+    b.strokeRect(cell * 0.26, cell * 0.26, size - cell * 0.52, size - cell * 0.52);
   }
 
   /* ---------- helpers ---------- */
@@ -430,6 +513,36 @@
     }
   }
 
+  /* ---------- rings ---------- */
+  function addRing(gx, gy, rad, color, dur) {
+    S.rings.push({
+      x: gx * cell + cell / 2,
+      y: gy * cell + cell / 2,
+      rad: cell * rad,
+      life: 0,
+      max: dur,
+      c: color
+    });
+  }
+  function stepRings(dt) {
+    for (var i = S.rings.length - 1; i >= 0; i--) {
+      var r = S.rings[i];
+      r.life += dt;
+      if (r.life >= r.max) { S.rings.splice(i, 1); }
+    }
+  }
+  function drawRings() {
+    for (var i = 0; i < S.rings.length; i++) {
+      var r = S.rings[i];
+      var k = 1 - r.life / r.max;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, r.rad * (0.35 + 1.65 * (1 - k)), 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(' + r.c + ',' + (k * 0.55) + ')';
+      ctx.lineWidth = 0.6 + 1.7 * k;
+      ctx.stroke();
+    }
+  }
+
   /* ---------- ghosts ---------- */
   function spawnGhost() {
     var take = Math.min(GHOST_ROUTE, S.path.length);
@@ -444,6 +557,8 @@
     if (S.ghosts.length > GHOST_MAX) { S.ghosts.shift(); }
     S.scale = reduceMotion ? 1 : 0.55;
     sGhost();
+    var h = S.snake[0];
+    if (h) { addRing(h.x, h.y, 5, '147,166,174', 720); }
   }
 
   /* ---------- lifecycle ---------- */
@@ -460,6 +575,7 @@
     S.queue = [];
     S.ghosts = [];
     S.parts = [];
+    S.rings = [];
     S.path = [];
     S.score = 0;
     S.tick = TICK_START;
@@ -483,7 +599,10 @@
     S.mode = 'dead';
     S.shake = reduceMotion ? 0 : 1;
     S.flash = 1;
-    if (S.snake[0]) { splat(S.snake[0].x, S.snake[0].y); }
+    if (S.snake[0]) {
+      splat(S.snake[0].x, S.snake[0].y);
+      addRing(S.snake[0].x, S.snake[0].y, 7, '229,70,44', 700);
+    }
     sDie();
     if (S.score > S.best) {
       S.best = S.score;
@@ -557,6 +676,7 @@
       S.score++;
       if (S.score > S.best) { S.best = S.score; }
       burst(nx, ny);
+      addRing(nx, ny, 2.4, '229,70,44', 460);
       sEat();
       S.flash = Math.min(1, S.flash + 0.3);
       if (S.score % GHOST_EVERY === 0) { spawnGhost(); }
@@ -676,17 +796,38 @@
     ctx.globalAlpha = 1;
   }
 
+  /* faint wet-ink line of where you have just been */
+  function drawTrail() {
+    var n = S.path.length;
+    if (n < 3) return;
+    var start = Math.max(0, n - 40);
+    ctx.lineWidth = 1;
+    for (var i = start; i < n - 1; i++) {
+      var a = (i - start) / (n - start);
+      var p1 = S.path[i];
+      var p2 = S.path[i + 1];
+      ctx.strokeStyle = 'rgba(229,70,44,' + (0.015 + a * 0.09) + ')';
+      ctx.beginPath();
+      ctx.moveTo(p1.x * cell + cell / 2, p1.y * cell + cell / 2);
+      ctx.lineTo(p2.x * cell + cell / 2, p2.y * cell + cell / 2);
+      ctx.stroke();
+    }
+  }
+
   function draw(t) {
     var now = performance.now();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#17150F';
-    ctx.fillRect(0, 0, size, size);
+    if (bgCanvas.width) {
+      ctx.drawImage(bgCanvas, 0, 0, size, size);
+    } else {
+      ctx.fillStyle = '#17150F';
+      ctx.fillRect(0, 0, size, size);
+    }
 
-    ctx.fillStyle = 'rgba(240,234,218,0.075)';
-    for (var y = 0; y <= GRID; y += 2) {
-      for (var x = 0; x <= GRID; x += 2) {
-        ctx.fillRect(x * cell - 0.75, y * cell - 0.75, 1.5, 1.5);
-      }
+    var warmth = Math.min(1, S.ghosts.length / GHOST_MAX);
+    if (warmth > 0.01) {
+      ctx.fillStyle = 'rgba(229,70,44,' + (0.06 * warmth) + ')';
+      ctx.fillRect(0, 0, size, size);
     }
 
     var sh = reduceMotion ? 0 : S.shake * 7;
@@ -694,6 +835,8 @@
     if (sh > 0.2) {
       ctx.translate((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh);
     }
+    drawTrail();
+    drawRings();
     drawGhosts(now);
     drawFood(t);
     drawSnake();
@@ -708,9 +851,6 @@
       ctx.fillStyle = 'rgba(229,70,44,' + (S.flash * 0.1) + ')';
       ctx.fillRect(0, 0, size, size);
     }
-    ctx.strokeStyle = 'rgba(240,234,218,0.14)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(0.5, 0.5, size - 1, size - 1);
   }
 
   /* ---------- loop ---------- */
@@ -735,6 +875,7 @@
     S.shake = Math.max(0, S.shake - dt / 260);
     S.flash = Math.max(0, S.flash - dt / 200);
     stepParts(dt);
+    stepRings(dt);
     draw(t);
   }
 
