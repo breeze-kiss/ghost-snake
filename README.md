@@ -4,7 +4,8 @@
 
 一个单文件网页小游戏。打开即玩，无需安装、无需联网、无第三方依赖。
 
-- 在线试玩：`https://<你的用户名>.github.io/ghost-snake/`（GitHub Pages 发布后填写）
+- 在线试玩：https://breeze-kiss.github.io/ghost-snake/
+- 仓库：https://github.com/breeze-kiss/ghost-snake
 - 源码：本目录 `ghost-snake.html`（单文件，含全部 HTML / CSS / JS）。`index.html` 只是 Pages 根路径的跳转页。
 
 ---
